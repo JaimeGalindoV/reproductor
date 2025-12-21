@@ -1,0 +1,27 @@
+const express = require('express');
+const cors = require('cors');
+const apiRoutes = require('./src/routes/api');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middlewares
+app.use(cors()); // Permite conexiones externas
+app.use(express.json()); // Permite leer JSON en el body
+
+// Rutas
+app.use('/api', apiRoutes);
+
+// Servir archivos estáticos (opcional, por si quieres probar los mp3 desde el navegador)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+app.listen(PORT, () => {
+    console.log(`
+    🔔 Servidor de Campanas Iniciado
+    --------------------------------
+    modo: ${process.platform}
+    url:  http://localhost:${PORT}
+    --------------------------------
+    `);
+});
