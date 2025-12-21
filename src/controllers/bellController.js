@@ -1,5 +1,8 @@
 const audioService = require('../services/audioService');
 
+const fs = require('fs');     
+const path = require('path'); 
+
 const tocarCampanaManual = (req, res) => {
     // Esperamos recibir { "archivo": "campana1.mp3" } en el body
 
@@ -21,6 +24,22 @@ const tocarCampanaManual = (req, res) => {
     });
 };
 
+const listarArchivos = (req, res) => {
+    const carpetaUploads = path.join(__dirname, '../../uploads');
+
+    fs.readdir(carpetaUploads, (err, archivos) => {
+        if (err) {
+            return res.status(500).json({ error: 'No se pudo leer la carpeta de archivos' });
+        }
+        
+        // Filtramos para que solo muestre archivos mp3 (opcional pero recomendado)
+        const mp3s = archivos.filter(archivo => archivo.endsWith('.mp3'));
+
+        res.json({ archivos: mp3s });
+    });
+};
+
 module.exports = {
-    tocarCampanaManual
+    tocarCampanaManual,
+    listarArchivos
 };

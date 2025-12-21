@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔔 Control de Campanas</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; text-align: center; }
+        h1 { color: #333; }
+        .lista-audios { list-style: none; padding: 0; }
+        .audio-item { 
+            background: #f4f4f4; border-bottom: 1px solid #ddd; 
+            padding: 1rem; display: flex; justify-content: space-between; align-items: center; 
+            margin-bottom: 0.5rem; border-radius: 8px;
+        }
+        .btn-play { 
+            background: #28a745; color: white; border: none; padding: 0.5rem 1rem; 
+            cursor: pointer; border-radius: 4px; font-size: 1rem; 
+        }
+        .btn-play:hover { background: #218838; }
+        .btn-play:disabled { background: #ccc; cursor: not-allowed; }
+        #estado { margin-top: 1rem; font-weight: bold; height: 1.5rem; }
+    </style>
+</head>
+<body>
+
+    <h1>🎛️ Panel de Control Escolar</h1>
+    <div id="estado"></div>
+
+    <h3>Archivos Disponibles</h3>
+    <ul id="lista" class="lista-audios">
+        <li>Cargando archivos...</li>
+    </ul>
+
+    <script>
+        const listaEl = document.getElementById('lista');
+        const estadoEl = document.getElementById('estado');
+
+        // 1. Función para cargar la lista desde el servidor
+        async function cargarArchivos() {
+            try {
+                const res = await fetch('/api/archivos');
+                const data = await res.json();
+                
+                listaEl.innerHTML = ''; // Limpiar lista
+
+                if (data.archivos.length === 0) {
+                    listaEl.innerHTML = '<li>No hay archivos mp3 en la carpeta uploads.</li>';
+                    return;
+                }
+
+                data.archivos.forEach(archivo => {
+                    const li = document.createElement('li');
+                    li.className = 'audio-item';
+                    li.innerHTML = `
+                        <span>🎵 ${archivo}</span>
+                        <button class="btn-play" onclick="reproducir('${archivo}')">▶ Reproducir</button>
+                    `;
+                    listaEl.appendChild(li);
+                });
+            } catch (error) {
+                listaEl.innerHTML = '<li style="color:red">Error al cargar archivos. Revisa la consola.</li>';
+                console.error(error);
+            }
+        }
+
+        // 2. Función para mandar la orden de reproducir
+        async function reproducir(nombreArchivo) {
+            estadoEl.innerText = `⏳ Enviando orden: ${nombreArchivo}...`;
+            estadoEl.style.color = 'orange';
+
+            try {
+                const res = await fetch('/api/tocar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ archivo: nombreArchivo })
+                });
+
+                if (res.ok) {
+                    estadoEl.innerText = `🔊 Reproduciendo: ${nombreArchivo}`;
+                    estadoEl.style.color = 'green';
+                    // Borramos el mensaje después de 3 segundos
+                    setTimeout(() => estadoEl.innerText = '', 3000);
+                } else {
+                    const error = await res.json();
+                    estadoEl.innerText = `❌ Error: ${error.error}`;
+                    estadoEl.style.color = 'red';
+                }
+            } catch (err) {
+                console.error(err);
+                estadoEl.innerText = `❌ Error de conexión`;
+                estadoEl.style.color = 'red';
+            }
+        }
+
+        // Cargar al iniciar
+        cargarArchivos();
+    </script>
+</body>
+</html>

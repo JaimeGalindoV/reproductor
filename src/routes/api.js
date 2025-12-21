@@ -4,8 +4,7 @@ const bellController = require('../controllers/bellController');
 
 // Definición de ruta: POST /api/tocar
 router.post('/tocar', bellController.tocarCampanaManual);
+router.get('/archivos', bellController.listarArchivos);
 
-// Aquí agregaremos luego la ruta de subida de archivos
-// router.post('/subir', ...);
 
 module.exports = router;

@@ -4,7 +4,7 @@ const apiRoutes = require('./src/routes/api');
 const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4000;
 
 // Middlewares
 app.use(cors()); // Permite conexiones externas
@@ -12,9 +12,11 @@ app.use(express.json()); // Permite leer JSON en el body
 
 // Rutas
 app.use('/api', apiRoutes);
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Servir archivos estáticos (opcional, por si quieres probar los mp3 desde el navegador)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 
 app.listen(PORT, () => {
     console.log(`
