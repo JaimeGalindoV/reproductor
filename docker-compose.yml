@@ -1,7 +1,7 @@
 
 services:
   campanas:
-    build: .
+    image: jaimegalindo/reproductor:latest
     container_name: campanas_app
     restart: unless-stopped
     ports:
