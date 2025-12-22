@@ -1,0 +1,12 @@
+
+services:
+  campanas:
+    build: .
+    container_name: campanas_app
+    restart: unless-stopped
+    ports:
+      - "4000:4000"         
+    volumes:
+      - ./uploads:/app/uploads 
+    devices:
+      - "/dev/snd:/dev/snd"
