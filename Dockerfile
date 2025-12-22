@@ -23,4 +23,4 @@ COPY . .
 EXPOSE 4000
 
 # Comando para iniciar
-CMD ["node", "start"]
+CMD ["npm", "start"]
