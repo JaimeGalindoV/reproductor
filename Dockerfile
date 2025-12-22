@@ -1,5 +1,5 @@
 # Usamos una imagen de Node.js oficial
-FROM node:22
+FROM node:18-alpine
 
 # Instalamos mpg123 y utilidades de audio del sistema (CRUCIAL para Linux)
 RUN apt-get update && apt-get install -y \
