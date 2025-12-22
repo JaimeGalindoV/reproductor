@@ -14,7 +14,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Instalar dependencias de Node
-RUN npm install --production
+RUN npm install --omit=dev
 
 # Copiar el resto del código
 COPY . .
