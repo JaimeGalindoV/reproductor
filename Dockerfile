@@ -20,7 +20,7 @@ RUN npm install --omit=dev
 COPY . .
 
 # Exponer el puerto interno (tu server.js usa el 3000 por defecto)
-EXPOSE 3000
+EXPOSE 4000
 
 # Comando para iniciar
 CMD ["node", "start"]
