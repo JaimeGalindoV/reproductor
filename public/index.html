@@ -100,6 +100,16 @@
         </form>
     </div>
 
+    <div style="background: #2c3e50; color: white; padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: center;">
+        <h2 id="cancionActual">-- Sin reproducción --</h2>
+        
+        <div style="display: flex; gap: 15px; justify-content: center; margin-top: 10px;">
+            <button onclick="controlar('detener')" style="background: #e74c3c; border: none; width: 50px; height: 50px; border-radius: 50%; font-size: 20px; cursor: pointer;">⏹</button>
+            
+            <button onclick="controlar('pausar')" style="background: #f1c40f; border: none; width: 60px; height: 60px; border-radius: 50%; font-size: 25px; cursor: pointer; color: #333;">⏯</button>
+        </div>
+    </div>
+
     <h3>Explorador de Archivos</h3>
     <ul id="lista" class="lista-audios"></ul>
 
@@ -108,6 +118,33 @@
         const estadoEl = document.getElementById('estado');
         const rutaDisplay = document.getElementById('rutaDisplay');
         const btnAtras = document.getElementById('btnAtras');
+
+        async function controlar(accion) {
+            // accion puede ser 'tocar', 'pausar', 'detener'
+            try {
+                await fetch(`/api/${accion}`, { method: 'POST' });
+                actualizarEstado(); // Refrescar info visual
+            } catch (e) { console.error(e); }
+        }
+
+        // Un "polling" para saber qué está sonando y actualizar el título
+        async function actualizarEstado() {
+            const res = await fetch('/api/estado');
+            const info = await res.json();
+            // MPD devuelve info del estado ('play', 'stop', 'pause')
+            const titulo = document.getElementById('cancionActual');
+            
+            if (info.state === 'stop') {
+                titulo.innerText = "Detenido";
+            } else if (info.state === 'pause') {
+                titulo.innerText = "⏸ Pausado";
+            } else {
+                titulo.innerText = "🔊 Reproduciendo...";
+            }
+        }
+
+        // Actualizar cada 2 segundos
+        setInterval(actualizarEstado, 2000);
 
         // VARIABLE DE ESTADO: ¿Dónde estoy parado?
         let rutaActual = '';
@@ -223,15 +260,54 @@
             }
         });
 
-        // 5. Reproducir (Igual que antes, pero recibe ruta completa)
         async function reproducir(rutaArchivo) {
-            estadoEl.innerText = `⏳ Solicitando: ${rutaArchivo}...`;
-            await fetch('/api/tocar', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ archivo: rutaArchivo })
-            });
-            // ... (resto de tu lógica visual de estado)
+            estadoEl.innerText = `⏳ Enviando orden: ${rutaArchivo}...`;
+            estadoEl.style.color = 'orange';
+
+            try {
+                const res = await fetch('/api/tocar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ archivo: rutaArchivo })
+                });
+
+                if (res.ok) {
+                    estadoEl.innerText = `🔊 Reproduciendo: ${nombreArchivo}`;
+                    estadoEl.style.color = 'green';
+                    // Borramos el mensaje después de 3 segundos
+                    setTimeout(() => estadoEl.innerText = '', 3000);
+                } else {
+                    const error = await res.json();
+                    estadoEl.innerText = `❌ Error: ${error.error}`;
+                    estadoEl.style.color = 'red';
+                }
+            } catch (err) {
+                console.error(err);
+                estadoEl.innerText = `❌ Error de conexión`;
+                estadoEl.style.color = 'red';
+            }
+        }
+
+        async function detenerTodo() {
+        estadoEl.innerText = '🛑 Enviando orden de paro...';
+        estadoEl.style.color = 'orange';
+
+        try {
+            const res = await fetch('/api/detener', { method: 'POST' });
+            const data = await res.json();
+            
+            estadoEl.innerText = `✅ ${data.mensaje}`;
+            estadoEl.style.color = 'white';
+            
+            // Regresar a estado neutro
+            setTimeout(() => {
+                estadoEl.innerText = 'Listo';
+                estadoEl.style.color = 'white'; // O el color que prefieras
+            }, 3000);
+        } catch (err) {
+            console.error(err);
+            estadoEl.innerText = '❌ Error al detener';
+        }
         }
 
         // Iniciar

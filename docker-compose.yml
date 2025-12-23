@@ -1,12 +1,39 @@
+version: '3.8'
 
 services:
+  # 1. TU APLICACIÓN (Controlador y Alarmas)
   campanas:
+    build: .
     image: jaimegalindo/reproductor:latest
     container_name: campanas_app
     restart: unless-stopped
     ports:
-      - "4000:4000"         
+      - "4000:4000"
     volumes:
-      - ./uploads:/app/uploads 
+      # Compartimos la carpeta de subidas
+      - ./uploads:/app/uploads
+    depends_on:
+      - mpd
+    environment:
+      - MPD_HOST=mpd
+      - MPD_PORT=6600
+
+  # 2. EL MÚSICO (MPD)
+  mpd:
+    image: vimagick/mpd
+    container_name: music_server
+    restart: always
+    # ¡IMPORTANTE! MPD necesita acceso a la tarjeta de sonido
     devices:
-      - "/dev/snd:/dev/snd"
+      - /dev/snd:/dev/snd
+    volumes:
+      # MPD lee la música de aquí (que es la misma carpeta donde tu app sube archivos)
+      - ./uploads:/var/lib/mpd/music
+      - mpd_data:/var/lib/mpd/playlists
+      - ./mpd.conf:/etc/mpd.conf
+    ports:
+      - "6600:6600"
+      - "8000:8000"
+
+volumes:
+  mpd_data:

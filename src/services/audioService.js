@@ -1,66 +1,71 @@
-const path = require('path');
-const fs = require('fs');
+const mpdApi = require('mpd-api');
 
-// 1. Detección de sistema y carga de librería adecuada
-const isWindows = process.platform === 'win32';
-let playerLinux;
-let playerWindows;
+// Configuración de conexión (toma las variables de entorno de Docker o usa defaults)
+const config = {
+    host: process.env.MPD_HOST || 'localhost',
+    port: process.env.MPD_PORT || 6600
+};
 
-if (isWindows) {
-    // En Windows usamos sound-play (no requiere instalar nada extra)
-    playerWindows = require('sound-play');
-} else {
-    // En Linux usamos play-sound configurado para mpg123
-    // Nota: En tu servidor Linux deberás instalar: sudo apt-get install mpg123
-    playerLinux = require('play-sound')({ player: 'mpg123' });
-}
+let client = null;
 
-const reproducirArchivo = (nombreArchivo) => {
-    return new Promise((resolve, reject) => {
+// Función para conectar (se llama al iniciar)
+const conectar = async () => {
+    try {
+        client = await mpdApi.connect(config);
+        console.log("✅ Conectado a MPD Server");
+    } catch (err) {
+        console.error("❌ Error conectando a MPD:", err);
+    }
+};
 
-        // 2. Construye la ruta absoluta
-        // __dirname apunta a src/services, así que bajamos dos niveles a uploads
-        const rutaAudio = path.join(__dirname, '../../uploads', nombreArchivo);
+// Acciones de Reproducción
+const reproducirArchivo = async (nombreArchivo) => {
+    if (!client) await conectar();
 
-        console.log("📂 Buscando en:", rutaAudio);
-
-        // 3. Verificación de existencia
-        if (!fs.existsSync(rutaAudio)) {
-            console.error("❌ El archivo NO existe en la ruta especificada.");
-            // Resolvemos o rechazamos según prefieras manejar el error visualmente
-            return reject("Archivo no encontrado");
-        } 
+    try {
+        // 1. Actualizar la base de datos de MPD (para que encuentre el archivo nuevo)
+        await client.api.db.update();
         
-        console.log("✅ Archivo encontrado, reproduciendo...");
+        // 2. Limpiar la lista de reproducción actual
+        await client.api.queue.clear();
+        
+        // 3. Agregar el archivo y reproducir
+        await client.api.queue.add(nombreArchivo);
+        await client.api.playback.play();
+        
+        return "Reproduciendo";
+    } catch (err) {
+        console.error("Error MPD Play:", err);
+        throw err;
+    }
+};
 
-        // 4. Reproducción según el sistema
-        if (isWindows) {
-            // --- Lógica para WINDOWS (sound-play devuelve una Promesa) ---
-            playerWindows.play(rutaAudio)
-                .then(() => {
-                    console.log("🎵 Audio terminado (Windows)");
-                    resolve('Reproducción terminada');
-                })
-                .catch((err) => {
-                    console.error("❌ Error de audio (Windows):", err);
-                    reject(err);
-                });
+const pausar = async () => {
+    if (!client) await conectar();
+    // Alterna entre pausa y play
+    await client.api.playback.pause(); 
+};
 
-        } else {
-            // --- Lógica para LINUX (play-sound usa Callbacks) ---
-            playerLinux.play(rutaAudio, (err) => {
-                if (err) {
-                    console.error("❌ Error de audio (Linux):", err);
-                    reject(err);
-                } else {
-                    console.log("🎵 Audio terminado (Linux)");
-                    resolve('Reproducción terminada');
-                }
-            });
-        }
-    });
+const reanudar = async () => {
+    if (!client) await conectar();
+    await client.api.playback.resume();
+};
+
+const detener = async () => {
+    if (!client) await conectar();
+    await client.api.playback.stop();
+};
+
+const obtenerEstado = async () => {
+    if (!client) await conectar();
+    return await client.api.status.get();
 };
 
 module.exports = {
-    reproducirArchivo
+    conectar,
+    reproducirArchivo,
+    pausar,
+    reanudar,
+    detener,
+    obtenerEstado
 };

@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const apiRoutes = require('./src/routes/api');
 const path = require('path');
+const audioService = require('./src/services/audioService'); // <--- Importar
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -9,6 +10,10 @@ const PORT = process.env.PORT || 4000;
 // Middlewares
 app.use(cors()); // Permite conexiones externas
 app.use(express.json()); // Permite leer JSON en el body
+
+audioService.conectar().then(() => {
+    console.log('Sistema de Audio listo 🎵');
+});
 
 // Rutas
 app.use('/api', apiRoutes);

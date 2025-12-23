@@ -50,5 +50,9 @@ router.post('/carpetas', filesController.crearCarpeta);
 
 // --- Rutas de Campanas (bellController) ---
 router.post('/tocar', bellController.tocarCampanaManual);
+router.post('/detener', bellController.detenerAudio);
+router.post('/pausar', bellController.pausarAudio); // <--- NUEVO
+router.get('/estado', bellController.estadoAudio); // <--- NUEVO (Para ver si está sonando)
+
 
 module.exports = router;
