@@ -1,100 +1,242 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🔔 Control de Campanas</title>
     <style>
-        body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; text-align: center; }
-        h1 { color: #333; }
-        .lista-audios { list-style: none; padding: 0; }
-        .audio-item { 
-            background: #f4f4f4; border-bottom: 1px solid #ddd; 
-            padding: 1rem; display: flex; justify-content: space-between; align-items: center; 
-            margin-bottom: 0.5rem; border-radius: 8px;
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            text-align: center;
         }
-        .btn-play { 
-            background: #28a745; color: white; border: none; padding: 0.5rem 1rem; 
-            cursor: pointer; border-radius: 4px; font-size: 1rem; 
+
+        h1 {
+            color: #333;
         }
-        .btn-play:hover { background: #218838; }
-        .btn-play:disabled { background: #ccc; cursor: not-allowed; }
-        #estado { margin-top: 1rem; font-weight: bold; height: 1.5rem; }
+
+        .lista-audios {
+            list-style: none;
+            padding: 0;
+        }
+
+        .audio-item {
+            background: #f4f4f4;
+            border-bottom: 1px solid #ddd;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            border-radius: 8px;
+        }
+
+        .btn-play {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .btn-play:hover {
+            background: #218838;
+        }
+
+        .btn-play:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        #estado {
+            margin-top: 1rem;
+            font-weight: bold;
+            height: 1.5rem;
+        }
+
+        .folder-item {
+            background: #e3f2fd;
+            cursor: pointer;
+        }
+
+        .folder-item:hover {
+            background: #bbdefb;
+        }
+
+        .breadcrumb {
+            margin: 10px 0;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
     </style>
 </head>
-<body>
 
+<body>
     <h1>🎛️ Panel de Control Escolar</h1>
     <div id="estado"></div>
 
-    <h3>Archivos Disponibles</h3>
-    <ul id="lista" class="lista-audios">
-        <li>Cargando archivos...</li>
-    </ul>
+    <div class="breadcrumb" id="rutaDisplay">/</div>
+    <div class="nav-buttons">
+        <button id="btnAtras" onclick="navegarAtras()" disabled>⬅ Atrás</button>
+        <button onclick="crearCarpetaPrompt()">BX Nueva Carpeta</button>
+    </div>
+
+    <div style="background: #e9ecef; padding: 1rem; border-radius: 8px; margin-bottom: 1rem;">
+        <form id="uploadForm" style="display: flex; justify-content: center; gap: 10px;">
+            <input type="file" id="fileInput" name="audio" accept=".mp3" required>
+            <button type="submit">Subir aquí</button>
+        </form>
+    </div>
+
+    <h3>Explorador de Archivos</h3>
+    <ul id="lista" class="lista-audios"></ul>
 
     <script>
         const listaEl = document.getElementById('lista');
         const estadoEl = document.getElementById('estado');
+        const rutaDisplay = document.getElementById('rutaDisplay');
+        const btnAtras = document.getElementById('btnAtras');
 
-        // 1. Función para cargar la lista desde el servidor
-        async function cargarArchivos() {
+        // VARIABLE DE ESTADO: ¿Dónde estoy parado?
+        let rutaActual = '';
+
+        // 1. Cargar contenido
+        async function cargarContenido() {
             try {
-                const res = await fetch('/api/archivos');
+                // EncodeURIComponent es vital por si hay espacios en nombres de carpetas
+                const res = await fetch(`/api/archivos?ruta=${encodeURIComponent(rutaActual)}`);
                 const data = await res.json();
-                
-                listaEl.innerHTML = ''; // Limpiar lista
 
-                if (data.archivos.length === 0) {
-                    listaEl.innerHTML = '<li>No hay archivos mp3 en la carpeta uploads.</li>';
+                listaEl.innerHTML = '';
+                rutaDisplay.innerText = rutaActual ? `/${rutaActual}` : '/ (Inicio)';
+                btnAtras.disabled = (rutaActual === '');
+
+                if (data.contenido.length === 0) {
+                    listaEl.innerHTML = '<li>Carpeta vacía</li>';
                     return;
                 }
 
-                data.archivos.forEach(archivo => {
+                // Separar carpetas primero, luego archivos
+                data.contenido.sort((a, b) => b.tipo.localeCompare(a.tipo));
+
+                data.contenido.forEach(item => {
                     const li = document.createElement('li');
-                    li.className = 'audio-item';
-                    li.innerHTML = `
-                        <span>🎵 ${archivo}</span>
-                        <button class="btn-play" onclick="reproducir('${archivo}')">▶ Reproducir</button>
+                    li.className = `audio-item ${item.tipo === 'carpeta' ? 'folder-item' : ''}`;
+
+                    if (item.tipo === 'carpeta') {
+                        li.innerHTML = `
+                        <span onclick="entrarCarpeta('${item.nombre}')">📁 ${item.nombre}</span>
                     `;
+                    } else {
+                        // Para reproducir, pasamos la rutaCompleta que nos dio el backend
+                        li.innerHTML = `
+                        <span>🎵 ${item.nombre}</span>
+                        <button class="btn-play" onclick="reproducir('${item.rutaCompleta}')">▶</button>
+                    `;
+                    }
                     listaEl.appendChild(li);
                 });
+
             } catch (error) {
-                listaEl.innerHTML = '<li style="color:red">Error al cargar archivos. Revisa la consola.</li>';
                 console.error(error);
             }
         }
 
-        // 2. Función para mandar la orden de reproducir
-        async function reproducir(nombreArchivo) {
-            estadoEl.innerText = `⏳ Enviando orden: ${nombreArchivo}...`;
-            estadoEl.style.color = 'orange';
+        // 2. Navegación
+        function entrarCarpeta(nombreCarpeta) {
+            // Si ya estamos en una subcarpeta, agregamos separador
+            if (rutaActual) {
+                rutaActual += '/' + nombreCarpeta;
+            } else {
+                rutaActual = nombreCarpeta;
+            }
+            cargarContenido();
+        }
+
+        function navegarAtras() {
+            if (!rutaActual) return;
+            // Cortamos el último segmento de la ruta
+            const partes = rutaActual.split('/');
+            partes.pop();
+            rutaActual = partes.join('/');
+            cargarContenido();
+        }
+
+        // 3. Crear Carpeta
+        async function crearCarpetaPrompt() {
+            const nombre = prompt("Nombre de la nueva carpeta:");
+            if (!nombre) return;
 
             try {
-                const res = await fetch('/api/tocar', {
+                const res = await fetch('/api/carpetas', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ archivo: nombreArchivo })
+                    body: JSON.stringify({ nombre, rutaPadre: rutaActual })
+                });
+                if (res.ok) {
+                    cargarContenido();
+                } else {
+                    alert("Error creando carpeta");
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // 4. Subir Archivo (modificado para usar rutaActual)
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput.files.length === 0) return;
+
+            formData.append('audio', fileInput.files[0]);
+            estadoEl.innerText = '⏳ Subiendo...';
+
+            try {
+                // AQUI pasamos la rutaActual en la URL
+                const res = await fetch(`/api/archivos?ruta=${encodeURIComponent(rutaActual)}`, {
+                    method: 'POST',
+                    body: formData
                 });
 
                 if (res.ok) {
-                    estadoEl.innerText = `🔊 Reproduciendo: ${nombreArchivo}`;
-                    estadoEl.style.color = 'green';
-                    // Borramos el mensaje después de 3 segundos
+                    estadoEl.innerText = '✅ Subido';
+                    fileInput.value = '';
+                    cargarContenido();
                     setTimeout(() => estadoEl.innerText = '', 3000);
                 } else {
-                    const error = await res.json();
-                    estadoEl.innerText = `❌ Error: ${error.error}`;
-                    estadoEl.style.color = 'red';
+                    throw new Error('Error al subir');
                 }
             } catch (err) {
-                console.error(err);
-                estadoEl.innerText = `❌ Error de conexión`;
-                estadoEl.style.color = 'red';
+                estadoEl.innerText = '❌ Error';
             }
+        });
+
+        // 5. Reproducir (Igual que antes, pero recibe ruta completa)
+        async function reproducir(rutaArchivo) {
+            estadoEl.innerText = `⏳ Solicitando: ${rutaArchivo}...`;
+            await fetch('/api/tocar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ archivo: rutaArchivo })
+            });
+            // ... (resto de tu lógica visual de estado)
         }
 
-        // Cargar al iniciar
-        cargarArchivos();
+        // Iniciar
+        cargarContenido();
     </script>
 </body>
+
 </html>
